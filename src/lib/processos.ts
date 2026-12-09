@@ -60,6 +60,8 @@ export interface Regras {
   naturezas: string[];
   /** Últimas movimentações que indicam processo encerrado. */
   movimentos: string[];
+  /** Empresa no polo ativo com mais sócios que isso vai para "Não interessantes". */
+  maxSocios: number;
 }
 
 export const REGRAS_PADRAO: Regras = {
@@ -85,6 +87,7 @@ export const REGRAS_PADRAO: Regras = {
     "advogados",
   ],
   movimentos: ["Arquivado Definitivamente", "Baixa Definitiva"],
+  maxSocios: 4,
 };
 
 export const normalizar = (s: string): string =>
@@ -285,9 +288,10 @@ export function triar(
   regras: Regras,
   andamentos: Record<string, Andamento> = {},
   manual: Record<string, MarcaManual> = {},
+  contatos: Record<string, ContatoProcesso> = {},
 ): Triado[] {
   const vistos = new Set<string>();
-  const resultado = classificarTodos(processos, regras, andamentos, manual, vistos);
+  const resultado = classificarTodos(processos, regras, andamentos, manual, vistos, contatos);
 
   // Mesmo requerente em mais de um processo aproveitável: fica só o mais antigo.
   const ordem = resultado
@@ -322,6 +326,7 @@ function classificarTodos(
   andamentos: Record<string, Andamento>,
   manual: Record<string, MarcaManual>,
   vistos: Set<string>,
+  contatos: Record<string, ContatoProcesso>,
 ): Triado[] {
   return processos.map((processo): Triado => {
     const n = processo.numeroDigitos;
@@ -335,6 +340,14 @@ function classificarTodos(
       return { processo, grupo: "ENCERRADO", motivo: "Marcado manualmente como encerrado" };
     const motivo = motivoExclusao(processo, regras);
     if (motivo) return { processo, grupo: "NAO_INTERESSANTE", motivo };
+    const socios = contatos[processo.id]?.qtdSocios;
+    if (socios != null && socios > regras.maxSocios) {
+      return {
+        processo,
+        grupo: "NAO_INTERESSANTE",
+        motivo: `Empresa com ${socios} sócios (o limite é ${regras.maxSocios})`,
+      };
+    }
     const and = andamentos[n];
     if (and?.estado === "ok" && movimentoEncerra(and.movimento, regras)) {
       return { processo, grupo: "ENCERRADO", motivo: `Última movimentação: ${and.movimento}` };

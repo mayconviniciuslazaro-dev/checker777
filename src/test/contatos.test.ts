@@ -135,6 +135,35 @@ describe("contatos do processo", () => {
     const c = contatoDoProcesso(pj!, consultas);
     expect(c).toMatchObject({ status: "ok", renda: 9000, qtdSocios: 2 });
     expect(c.telefones).toEqual(["(11) 92222-2222", "(11) 93333-3333"]);
+    expect(c.socios).toEqual([
+      { nome: "A", status: "ok", telefones: ["(11) 92222-2222"] },
+      { nome: "C", status: "ok", telefones: ["(11) 92222-2222", "(11) 93333-3333"] },
+    ]);
+  });
+
+  it("mostra cada sócio com o seu nome e os seus telefones", () => {
+    const linhas = linhasContato(contatoDoProcesso(pj!, consultas));
+    expect(linhas).toContain("👥 Sócios:");
+    const i = linhas.indexOf("👤 Nome -- A");
+    expect(linhas[i + 1]).toBe("📞 Telefones -- (11) 92222-2222");
+    expect(linhas).toContain("👤 Nome -- C");
+  });
+
+  it("sócio sem CPF completo aparece como não consultado", () => {
+    const mascarado: Consultas = {
+      cpfs: {},
+      cnpjs: {
+        "11222333000181": {
+          estado: "ok",
+          razaoSocial: "X",
+          capitalSocial: null,
+          socios: [{ nome: "B", cpf: null }],
+        },
+      },
+    };
+    expect(contatoDoProcesso(pj!, mascarado).socios).toEqual([
+      { nome: "B", status: "sem_cpf", telefones: [] },
+    ]);
   });
 
   it("empresa acima do limite não tem os sócios consultados", () => {
@@ -187,6 +216,7 @@ describe("ordem e filtro por contatos", () => {
     renda,
     telefones: [],
     empresas: [],
+    socios: [],
     qtdSocios,
     sociosIgnorados: false,
   });
@@ -225,5 +255,36 @@ describe("requerente repetido", () => {
     ]);
     const t = triar(ps, REGRAS_PADRAO, {}, { [ps[0]!.id]: "encerrado" });
     expect(t.map((x) => x.grupo)).toEqual(["ENCERRADO", "PF_PF"]);
+  });
+});
+
+describe("empresa com muitos sócios", () => {
+  const ps = arquivo([proc("1000001-11.2020.8.26.0100", "EMPRESA LTDA", "CNPJ: 11.222.333/0001-81")]);
+  const contato = (qtdSocios: number) => ({
+    [ps[0]!.id]: {
+      status: "ok" as const,
+      renda: null,
+      telefones: [],
+      empresas: [],
+      socios: [],
+      qtdSocios,
+      sociosIgnorados: false,
+    },
+  });
+
+  it("vai para não interessantes quando passa do limite", () => {
+    const t = triar(ps, REGRAS_PADRAO, {}, {}, contato(5));
+    expect(t[0]?.grupo).toBe("NAO_INTERESSANTE");
+    expect(t[0]?.motivo).toContain("5 sócios");
+  });
+
+  it("fica no grupo quando está no limite, ou quando ainda não foi consultada", () => {
+    expect(triar(ps, REGRAS_PADRAO, {}, {}, contato(4))[0]?.grupo).toBe("PJ_PF");
+    expect(triar(ps, REGRAS_PADRAO)[0]?.grupo).toBe("PJ_PF");
+  });
+
+  it("'manter mesmo assim' vale mais que o limite", () => {
+    const t = triar(ps, REGRAS_PADRAO, {}, { [ps[0]!.id]: "manter" }, contato(9));
+    expect(t[0]?.grupo).toBe("PJ_PF");
   });
 });

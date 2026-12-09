@@ -26,6 +26,13 @@ export const CONSULTAS_VAZIAS: Consultas = { cpfs: {}, cnpjs: {} };
 /** Empresas com mais sócios que isso não têm os sócios consultados (evita gastar créditos). */
 export const LIMITE_SOCIOS_PADRAO = 10;
 
+export interface SocioContato {
+  nome: string;
+  /** sem_cpf: o CPF veio mascarado ou o sócio é empresa, então não dá para consultar. */
+  status: "ok" | "sem_cpf" | "sem_retorno" | "pendente";
+  telefones: string[];
+}
+
 export interface ContatoProcesso {
   /** pendente: falta consultar; sem_retorno: a consulta não trouxe nada. */
   status: "sem_documento" | "pendente" | "sem_retorno" | "ok";
@@ -35,6 +42,8 @@ export interface ContatoProcesso {
   empresas: { cnpj: string; razaoSocial: string; capitalSocial: number | null; qtdSocios: number }[];
   /** Maior quadro societário entre as empresas do polo ativo; null se nenhuma foi consultada. */
   qtdSocios: number | null;
+  /** Sócios das empresas do polo ativo e o que foi achado de cada um. */
+  socios: SocioContato[];
   /** Há empresa cujos sócios não foram consultados por passar do limite. */
   sociosIgnorados: boolean;
 }
@@ -193,6 +202,7 @@ export function contatoDoProcesso(
     renda: null,
     telefones: [],
     empresas: [],
+    socios: [],
     qtdSocios: null,
     sociosIgnorados: false,
   };
@@ -237,7 +247,17 @@ export function contatoDoProcesso(
       saida.sociosIgnorados = true;
       continue;
     }
-    for (const s of e.socios) if (s.cpf) somarCpf(s.cpf);
+    for (const s of e.socios) {
+      if (!s.cpf) {
+        saida.socios.push({ nome: s.nome, status: "sem_cpf", telefones: [] });
+        continue;
+      }
+      const r = c.cpfs[s.cpf];
+      if (!r) saida.socios.push({ nome: s.nome, status: "pendente", telefones: [] });
+      else if (r.estado !== "ok") saida.socios.push({ nome: s.nome, status: "sem_retorno", telefones: [] });
+      else saida.socios.push({ nome: s.nome, status: "ok", telefones: r.telefones });
+      somarCpf(s.cpf);
+    }
   }
 
   saida.renda = rendas.length ? Math.max(...rendas) : null;
@@ -249,6 +269,14 @@ export function contatoDoProcesso(
 export const formatarReais = (n: number): string =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+/** O que mostrar no lugar dos telefones de um sócio. */
+export function telefonesDoSocio(s: SocioContato): string {
+  if (s.status === "ok") return s.telefones.length ? s.telefones.join("; ") : "nenhum encontrado";
+  if (s.status === "sem_cpf") return "CPF indisponível, não consultado";
+  if (s.status === "sem_retorno") return "sem retorno da consulta";
+  return "ainda não consultado";
+}
+
 /** Linhas acrescentadas ao processo na exportação. */
 export function linhasContato(c: ContatoProcesso | undefined): string[] {
   if (!c || c.status !== "ok") return [];
@@ -258,6 +286,13 @@ export function linhasContato(c: ContatoProcesso | undefined): string[] {
     const capital = e.capitalSocial !== null ? `capital social ${formatarReais(e.capitalSocial)}, ` : "";
     linhas.push(`🏢 ${e.razaoSocial || e.cnpj}: ${capital}${e.qtdSocios} sócio(s)`);
   }
-  linhas.push(`📞 Telefones: ${c.telefones.length ? c.telefones.join("; ") : "nenhum encontrado"}`);
+  if (c.empresas.length === 0) {
+    linhas.push(`📞 Telefones: ${c.telefones.length ? c.telefones.join("; ") : "nenhum encontrado"}`);
+  } else if (c.socios.length > 0) {
+    linhas.push("👥 Sócios:");
+    for (const s of c.socios) {
+      linhas.push(`👤 Nome -- ${s.nome}`, `📞 Telefones -- ${telefonesDoSocio(s)}`);
+    }
+  }
   return linhas;
 }

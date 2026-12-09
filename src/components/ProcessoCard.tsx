@@ -2,7 +2,7 @@ import { Check, Copy, RotateCcw, Archive, Phone } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { formatarReais, type ContatoProcesso } from "@/lib/contatos";
+import { formatarReais, telefonesDoSocio, type ContatoProcesso } from "@/lib/contatos";
 import type { Andamento, MarcaManual, Polo, Triado } from "@/lib/processos";
 
 function PoloView({ titulo, polo }: { titulo: string; polo: Polo }) {
@@ -89,7 +89,11 @@ function ContatoView({ contato }: { contato: ContatoProcesso }) {
             variant="outline"
             size="sm"
             onClick={() => {
-              void navigator.clipboard.writeText(contato.telefones.join("\n")).then(() => {
+              const texto =
+                contato.empresas.length > 0
+                  ? contato.socios.map((s) => `Nome -- ${s.nome}\nTelefones -- ${telefonesDoSocio(s)}`).join("\n\n")
+                  : contato.telefones.join("\n");
+              void navigator.clipboard.writeText(texto).then(() => {
                 setCopiado(true);
                 setTimeout(() => setCopiado(false), 1500);
               });
@@ -100,7 +104,25 @@ function ContatoView({ contato }: { contato: ContatoProcesso }) {
           </Button>
         )}
       </div>
-      {contato.telefones.length > 0 ? (
+      {contato.empresas.length > 0 ? (
+        contato.socios.length > 0 && (
+          <div className="mt-3 space-y-2">
+            <p className="font-semibold">Sócios:</p>
+            {contato.socios.map((s, i) => (
+              <div key={`${s.nome}-${i}`} className="break-words">
+                <p>
+                  <span className="text-muted-foreground">Nome -- </span>
+                  <span className="font-medium">{s.nome}</span>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Telefones -- </span>
+                  <span className="font-mono">{telefonesDoSocio(s)}</span>
+                </p>
+              </div>
+            ))}
+          </div>
+        )
+      ) : contato.telefones.length > 0 ? (
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono">
           {contato.telefones.map((t) => (
             <li key={t} className="flex items-center gap-1">

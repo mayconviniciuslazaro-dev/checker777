@@ -2,6 +2,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Sheet,
   SheetContent,
@@ -14,7 +15,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { REGRAS_PADRAO, type Regras } from "@/lib/processos";
 
-const CAMPOS: { chave: keyof Regras; titulo: string; ajuda: string }[] = [
+type CampoTexto = "nomes" | "naturezas" | "movimentos";
+
+const CAMPOS: { chave: CampoTexto; titulo: string; ajuda: string }[] = [
   {
     chave: "naturezas",
     titulo: "Naturezas que não interessam",
@@ -36,6 +39,7 @@ const paraTexto = (r: Regras) => ({
   nomes: r.nomes.join("\n"),
   naturezas: r.naturezas.join("\n"),
   movimentos: r.movimentos.join("\n"),
+  maxSocios: String(r.maxSocios),
 });
 
 export function RegrasSheet({ regras, onSalvar }: { regras: Regras; onSalvar: (r: Regras) => void }) {
@@ -79,6 +83,19 @@ export function RegrasSheet({ regras, onSalvar }: { regras: Regras; onSalvar: (r
               />
             </label>
           ))}
+          <label className="block">
+            <span className="text-sm font-semibold">Máximo de sócios da empresa</span>
+            <span className="mb-1.5 block text-xs text-muted-foreground">
+              Empresa no polo ativo com mais sócios que isso vai para "Não interessantes" depois da consulta de contatos.
+            </span>
+            <Input
+              type="number"
+              min={1}
+              step={1}
+              value={texto.maxSocios}
+              onChange={(e) => setTexto((t) => ({ ...t, maxSocios: e.target.value }))}
+            />
+          </label>
         </div>
         <SheetFooter className="flex-row justify-between">
           <Button variant="ghost" onClick={() => setTexto(paraTexto(REGRAS_PADRAO))}>
@@ -90,6 +107,7 @@ export function RegrasSheet({ regras, onSalvar }: { regras: Regras; onSalvar: (r
                 nomes: linhas(texto.nomes),
                 naturezas: linhas(texto.naturezas),
                 movimentos: linhas(texto.movimentos),
+                maxSocios: Math.max(1, Math.floor(Number(texto.maxSocios)) || REGRAS_PADRAO.maxSocios),
               });
               setAberto(false);
             }}

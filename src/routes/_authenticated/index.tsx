@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   CONSULTAS_VAZIAS,
-  LIMITE_SOCIOS_PADRAO,
   contatoDoProcesso,
   pendenciasContato,
   type Consultas,
@@ -149,9 +148,17 @@ function Index() {
     setArquivos((a) => [...a, ...infos]);
   }
 
+  // Sócios só são consultados em empresas que não passam do limite da regra (nem do filtro).
+  const limiteSocios = Math.min(regras.maxSocios, filtros.maxSocios ?? Infinity);
+  const contatos = useMemo(() => {
+    const m: Record<string, ContatoProcesso> = {};
+    for (const p of processos) m[p.id] = contatoDoProcesso(p, consultas, limiteSocios);
+    return m;
+  }, [processos, consultas, limiteSocios]);
+
   const triados = useMemo(
-    () => triar(processos, regras, andamentos, manual),
-    [processos, regras, andamentos, manual],
+    () => triar(processos, regras, andamentos, manual, contatos),
+    [processos, regras, andamentos, manual, contatos],
   );
   const contagem = useMemo(() => {
     const c = {} as Record<Grupo, number>;
@@ -159,13 +166,6 @@ function Index() {
     for (const t of triados) c[t.grupo]++;
     return c;
   }, [triados]);
-
-  const limiteSocios = filtros.maxSocios ?? LIMITE_SOCIOS_PADRAO;
-  const contatos = useMemo(() => {
-    const m: Record<string, ContatoProcesso> = {};
-    for (const p of processos) m[p.id] = contatoDoProcesso(p, consultas, limiteSocios);
-    return m;
-  }, [processos, consultas, limiteSocios]);
 
   const filtrados = useMemo(
     () => ordenarPorRenda(filtrar(triados, filtros, contatos), contatos),
@@ -194,15 +194,21 @@ function Index() {
   });
   const semResposta = Object.values(andamentos).filter((a) => a.estado === "erro").length;
 
-  const aproveitaveis = useMemo(
-    () => triados.filter((t) => APROVEITAVEIS.has(t.grupo)).map((t) => t.processo),
-    [triados],
+  // Só o grupo aberto, com os filtros da lista; o filtro de sócios não vale aqui porque depende da consulta.
+  const alvos = useMemo(
+    () =>
+      APROVEITAVEIS.has(aba)
+        ? filtrar(triados, { ...filtros, maxSocios: null }, contatos)
+            .filter((t) => t.grupo === aba)
+            .map((t) => t.processo)
+        : [],
+    [triados, filtros, contatos, aba],
   );
   const faltaContato = useMemo(() => {
-    const f = pendenciasContato(aproveitaveis, consultas, limiteSocios);
+    const f = pendenciasContato(alvos, consultas, limiteSocios);
     return f.cnpjs.length + f.cpfs.length;
-  }, [aproveitaveis, consultas, limiteSocios]);
-  const semContato = aproveitaveis.filter((p) => contatos[p.id]?.status === "sem_retorno").length;
+  }, [alvos, consultas, limiteSocios]);
+  const semContato = alvos.filter((p) => contatos[p.id]?.status === "sem_retorno").length;
 
   async function buscarContatos() {
     pararContatosRef.current = false;
@@ -215,7 +221,7 @@ function Index() {
     setBuscaContatos({ feitos, total });
     // Cada rodada consulta o que falta; os CPFs dos sócios só aparecem depois dos CNPJs.
     while (!pararContatosRef.current && !semAcesso) {
-      const f = pendenciasContato(aproveitaveis, atual, limiteSocios, tentados);
+      const f = pendenciasContato(alvos, atual, limiteSocios, tentados);
       const fila = [
         ...f.cnpjs.map((doc) => ({ tipo: "CNPJ" as const, doc })),
         ...f.cpfs.map((doc) => ({ tipo: "CPF" as const, doc })),
@@ -442,9 +448,11 @@ function Index() {
               <div className="min-w-0">
                 <h2 className="font-display text-lg font-semibold">Contatos e renda</h2>
                 <p className="text-sm text-muted-foreground">
-                  Consulta a renda presumida e os telefones do polo ativo (dos sócios, quando for empresa).
-                  Só o CPF/CNPJ do requerente dos processos aproveitáveis é enviado ao serviço de consulta.
-                  Os processos passam a ser listados da maior para a menor renda.
+                  Consulta a renda presumida e os telefones do polo ativo (dos sócios, quando for empresa),
+                  só dos processos do grupo aberto e com os filtros aplicados. Empresa com mais de{" "}
+                  {regras.maxSocios} sócios vai para "Não interessantes". Só o CPF/CNPJ do requerente é
+                  enviado ao serviço de consulta, e a lista passa a ser ordenada da maior para a menor
+                  renda.
                 </p>
                 {buscaContatos && (
                   <p className="mt-2 text-sm font-medium" role="status">
