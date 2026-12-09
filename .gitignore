@@ -32,3 +32,8 @@ dist-ssr
 *.sw?
 
 .env
+
+# Segredos locais
+.env
+.env.*
+!.env.example

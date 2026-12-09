@@ -1,29 +1,31 @@
-# Welcome to your Lovable project
+﻿# Checker 777
 
-This project was built with [Lovable](https://lovable.dev).
+Triagem de processos a partir dos arquivos TXT: separa nos 4 cenários (Empresa/Pessoa), tira duplicados e exporta cada grupo, com consulta de andamento (DataJud) e de contatos e renda do polo ativo (Snoop).
 
-## Build with Lovable
+## Stack
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+TanStack Start, React, Tailwind, hospedagem na Vercel e banco no Neon (Postgres).
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Rodar localmente
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
 npm i
+cp .env.example .env.local   # preencha DATABASE_URL e SNOOP_API_KEY
+npm run db:migrate           # cria as tabelas no Neon
+npm run usuario -- voce@exemplo.com "uma senha com 10+ caracteres"
 npm run dev
 ```
 
-## Built with
+## Contas de acesso
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+Não há cadastro nem recuperação por e-mail. Para criar uma conta ou trocar a senha, rode `npm run usuario -- email senha`.
+
+## Publicar na Vercel
+
+1. Importe o repositório. O build é `npm run build`; o Nitro gera o formato da Vercel sozinho.
+2. Em Settings → Environment Variables, cadastre `DATABASE_URL` e `SNOOP_API_KEY`.
+3. Rode `npm run db:migrate` uma vez com a `DATABASE_URL` do Neon.
+
+## Testes
+
+`npm test`

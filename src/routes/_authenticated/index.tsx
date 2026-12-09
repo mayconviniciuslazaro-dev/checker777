@@ -9,7 +9,6 @@ import { RegrasSheet } from "@/components/RegrasSheet";
 import { TemaToggle } from "@/components/TemaToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
 import {
   CONSULTAS_VAZIAS,
   LIMITE_SOCIOS_PADRAO,
@@ -19,6 +18,7 @@ import {
   type ContatoProcesso,
 } from "@/lib/contatos";
 import { consultarAndamento } from "@/lib/datajud.functions";
+import { sair } from "@/lib/auth.functions";
 import {
   FILTROS_VAZIOS,
   REGRAS_PADRAO,
@@ -114,7 +114,7 @@ function Index() {
     pararContatosRef.current = true;
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
+    await sair();
     await navigate({ to: "/auth", replace: true });
   }
 
