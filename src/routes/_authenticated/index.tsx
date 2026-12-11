@@ -209,6 +209,7 @@ function Index() {
     return f.cnpjs.length + f.cpfs.length;
   }, [alvos, consultas, limiteSocios]);
   const semContato = alvos.filter((p) => contatos[p.id]?.status === "sem_retorno").length;
+  const comContatoNoArquivo = alvos.filter((p) => contatos[p.id]?.doArquivo).length;
 
   async function buscarContatos() {
     pararContatosRef.current = false;
@@ -457,6 +458,13 @@ function Index() {
                 {buscaContatos && (
                   <p className="mt-2 text-sm font-medium" role="status">
                     Consultando… {buscaContatos.feitos} de {buscaContatos.total}
+                  </p>
+                )}
+                {comContatoNoArquivo > 0 && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {comContatoNoArquivo} processo{comContatoNoArquivo > 1 ? "s" : ""} deste grupo já
+                    {comContatoNoArquivo > 1 ? " trazem" : " traz"} telefones no arquivo e não entra
+                    {comContatoNoArquivo > 1 ? "m" : ""} na consulta.
                   </p>
                 )}
                 {!buscaContatos && semContato > 0 && (

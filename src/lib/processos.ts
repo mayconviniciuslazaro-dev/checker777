@@ -1,6 +1,13 @@
 // Leitura e triagem dos arquivos TXT de processos. Tudo aqui roda no navegador.
 
-import { digitos, linhasContato, type ContatoProcesso } from "./contatos";
+import {
+  digitos,
+  lerNumero,
+  linhasContato,
+  telefonesUnicos,
+  type ContatoArquivo,
+  type ContatoProcesso,
+} from "./contatos";
 
 export type TipoDoc = "CNPJ" | "CPF";
 export interface Parte {
@@ -40,6 +47,8 @@ export interface Processo {
   cenario: Cenario;
   /** Verdadeiro quando faltou CPF/CNPJ e o tipo foi deduzido pelo nome. */
   cenarioInferido: boolean;
+  /** Contatos que o próprio arquivo já traz (CPF, renda e telefones); null se não vierem. */
+  contatoArquivo: ContatoArquivo | null;
 }
 
 export interface ArquivoLido {
@@ -131,6 +140,7 @@ function montarProcesso(linhas: string[], id: string, arquivo: string, oabArquiv
   const dados: Record<string, string> = {};
   let numero = "";
   let secao: "pre" | "ativo" | "passivo" | "dados" = "pre";
+  const previo: { cpf?: string; renda?: string; telefones?: string } = {};
 
   for (const bruta of linhas) {
     const l = limpar(bruta);
@@ -150,6 +160,12 @@ function montarProcesso(linhas: string[], id: string, arquivo: string, oabArquiv
     }
     if (/^Dados da A/i.test(l)) {
       secao = "dados";
+      continue;
+    }
+    if (secao === "pre") {
+      if ((m = l.match(/^CPF\s*:\s*(.*)$/i))) previo.cpf = m[1] ?? "";
+      else if ((m = l.match(/^Renda Presumida\s*:\s*(.*)$/i))) previo.renda = m[1] ?? "";
+      else if ((m = l.match(/^Telefones\s*:\s*(.*)$/i))) previo.telefones = m[1] ?? "";
       continue;
     }
     if (secao === "ativo" || secao === "passivo") {
@@ -202,6 +218,13 @@ function montarProcesso(linhas: string[], id: string, arquivo: string, oabArquiv
     corpo: linhas.join("\n").trim(),
     cenario,
     cenarioInferido: inferido,
+    contatoArquivo: previo.cpf
+      ? {
+          cpf: digitos(previo.cpf),
+          renda: previo.renda ? lerNumero(previo.renda) : null,
+          telefones: telefonesUnicos((previo.telefones ?? "").split(/[,;]/)),
+        }
+      : null,
   };
 }
 

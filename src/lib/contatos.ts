@@ -46,6 +46,15 @@ export interface ContatoProcesso {
   socios: SocioContato[];
   /** Há empresa cujos sócios não foram consultados por passar do limite. */
   sociosIgnorados: boolean;
+  /** Tudo veio do próprio arquivo, que já está no texto exportado. */
+  doArquivo: boolean;
+}
+
+/** Contatos que o arquivo de processos já traz antes do polo ativo. */
+export interface ContatoArquivo {
+  cpf: string;
+  renda: number | null;
+  telefones: string[];
 }
 
 export const digitos = (s: string): string => s.replace(/\D/g, "");
@@ -83,6 +92,7 @@ function numero(v: unknown): number | null {
   const n = Number(normal);
   return normal !== "" && Number.isFinite(n) ? n : null;
 }
+export const lerNumero = numero;
 
 function coletarTelefones(valor: unknown, saida: string[]): void {
   if (typeof valor === "string") saida.push(valor);
@@ -161,6 +171,12 @@ export function docsAtivo(p: Processo): { tipo: "CPF" | "CNPJ"; doc: string }[] 
 const refazer = (e: { estado: string } | undefined) =>
   !e || e.estado === "erro" || e.estado === "sem_acesso";
 
+/** O arquivo já traz telefones de um requerente (pessoa), então consultar seria gastar crédito à toa. */
+const jaTemContato = (p: Processo) => {
+  const a = p.contatoArquivo;
+  return !!a && a.telefones.length > 0 && docsAtivo(p).some((d) => d.tipo === "CPF" && d.doc === a.cpf);
+};
+
 /** O que ainda falta consultar. Sócios só aparecem depois que o CNPJ da empresa foi consultado. */
 export function pendenciasContato(
   processos: Processo[],
@@ -174,6 +190,7 @@ export function pendenciasContato(
     if (refazer(c.cpfs[doc]) && !tentados.has(`CPF:${doc}`)) cpfs.add(doc);
   };
   for (const p of processos) {
+    if (jaTemContato(p)) continue;
     for (const { tipo, doc } of docsAtivo(p)) {
       if (tipo === "CPF") {
         addCpf(doc);
@@ -205,8 +222,13 @@ export function contatoDoProcesso(
     socios: [],
     qtdSocios: null,
     sociosIgnorados: false,
+    doArquivo: false,
   };
   if (docs.length === 0) return saida;
+  if (jaTemContato(p)) {
+    const a = p.contatoArquivo!;
+    return { ...saida, status: "ok", renda: a.renda, telefones: a.telefones, doArquivo: true };
+  }
 
   let pendente = false;
   let achou = false;
@@ -226,6 +248,8 @@ export function contatoDoProcesso(
 
   for (const { tipo, doc } of docs) {
     if (tipo === "CPF") {
+      const arq = p.contatoArquivo?.cpf === doc ? p.contatoArquivo : null;
+      if (arq?.renda != null) rendas.push(arq.renda);
       somarCpf(doc);
       continue;
     }
@@ -279,7 +303,7 @@ export function telefonesDoSocio(s: SocioContato): string {
 
 /** Linhas acrescentadas ao processo na exportação. */
 export function linhasContato(c: ContatoProcesso | undefined): string[] {
-  if (!c || c.status !== "ok") return [];
+  if (!c || c.status !== "ok" || c.doArquivo) return [];
   const linhas: string[] = [];
   if (c.renda !== null) linhas.push(`💰 Renda presumida: ${formatarReais(c.renda)}`);
   for (const e of c.empresas) {

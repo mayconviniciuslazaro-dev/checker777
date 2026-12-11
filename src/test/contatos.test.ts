@@ -219,6 +219,7 @@ describe("ordem e filtro por contatos", () => {
     socios: [],
     qtdSocios,
     sociosIgnorados: false,
+    doArquivo: false,
   });
   const contatos = { [a]: mk(3000, null), [b]: mk(8000, null), [e]: mk(5000, 4) };
 
@@ -269,6 +270,7 @@ describe("empresa com muitos sócios", () => {
       socios: [],
       qtdSocios,
       sociosIgnorados: false,
+      doArquivo: false,
     },
   });
 

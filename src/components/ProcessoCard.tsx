@@ -43,7 +43,15 @@ function textoAndamento(a: Andamento | undefined): string | null {
 
 function ContatoView({ contato }: { contato: ContatoProcesso }) {
   const [copiado, setCopiado] = useState(false);
-  if (contato.status === "pendente") return null;
+  if (contato.status === "pendente") {
+    if (contato.renda === null) return null;
+    return (
+      <p className="mt-3 text-xs text-muted-foreground">
+        Renda presumida (do arquivo): {formatarReais(contato.renda)}. Sem telefones no arquivo; use
+        "Buscar contatos" para consultar.
+      </p>
+    );
+  }
   if (contato.status === "sem_documento") {
     return (
       <p className="mt-3 text-xs text-muted-foreground">
@@ -63,7 +71,7 @@ function ContatoView({ contato }: { contato: ContatoProcesso }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Contatos do polo ativo
+            Contatos do polo ativo{contato.doArquivo ? " (do arquivo)" : ""}
           </p>
           <p>
             Renda presumida:{" "}
